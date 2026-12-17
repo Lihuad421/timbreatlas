@@ -1,0 +1,25 @@
+name: Publish verified timbreatlas source series
+on: workflow_dispatch
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'Lihuad421/timbreatlas' && github.ref == 'refs/heads/main' && github.actor == 'Lihuad421'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the original patch and resulting index before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '9094b294b909f293b0ec4740502bb152dd61081cd7aa9cc17faba6d4fb99c3cf  initial.patch' | sha256sum --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git am --whitespace=nowarn initial.patch
+          git rm -- initial.patch
+          index=$(git ls-files --stage -- . ':(exclude).github/workflows/verify.yml' | sha256sum | cut -d ' ' -f 1)
+          test "$index" = 'cd99aba883fd470f463721724d420f7c5555526cf233639880e6f2d6f3a2066d'
+          git commit -m 'Retire the transport patch after verifying every project file'
+          git push origin HEAD:refs/heads/main
