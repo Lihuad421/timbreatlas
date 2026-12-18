@@ -1,25 +1,31 @@
-name: Publish verified timbreatlas source series
-on: workflow_dispatch
-permissions: {}
+name: Browser and engine
+on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
-  publish:
-    if: github.repository == 'Lihuad421/timbreatlas' && github.ref == 'refs/heads/main' && github.actor == 'Lihuad421'
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
-    permissions:
-      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check the original patch and resulting index before publishing
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo '9094b294b909f293b0ec4740502bb152dd61081cd7aa9cc17faba6d4fb99c3cf  initial.patch' | sha256sum --check
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git am --whitespace=nowarn initial.patch
-          git rm -- initial.patch
-          index=$(git ls-files --stage -- . ':(exclude).github/workflows/verify.yml' | sha256sum | cut -d ' ' -f 1)
-          test "$index" = 'cd99aba883fd470f463721724d420f7c5555526cf233639880e6f2d6f3a2066d'
-          git commit -m 'Retire the transport patch after verifying every project file'
-          git push origin HEAD:refs/heads/main
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - if: matrix.node == 24
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timbreatlas-offline
+          path: |
+            dist/index.html
+            dist/classify.mjs
+            LICENSE
+            README.md
+          if-no-files-found: error
